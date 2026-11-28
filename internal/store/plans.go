@@ -220,6 +220,42 @@ func (s *Store) ListDocuments(ctx context.Context, vehicleID int64) ([]Document,
 	return out, rows.Err()
 }
 
+// ListDocumentsByLink returns documents attached to one record or fill-up.
+func (s *Store) ListDocumentsByLink(ctx context.Context, vehicleID int64, linkKind string, linkID int64) ([]Document, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+docCols+` FROM documents WHERE vehicle_id = ? AND link_kind = ? AND link_id = ? ORDER BY id DESC`, vehicleID, linkKind, linkID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Document{}
+	for rows.Next() {
+		d, err := scanDoc(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, *d)
+	}
+	return out, rows.Err()
+}
+
+// DocumentCounts returns the number of documents linked to each item id for linkKind.
+func (s *Store) DocumentCounts(ctx context.Context, vehicleID int64, linkKind string) map[int64]int {
+	out := map[int64]int{}
+	rows, err := s.DB.QueryContext(ctx, `SELECT link_id, COUNT(1) FROM documents WHERE vehicle_id = ? AND link_kind = ? AND link_id > 0 GROUP BY link_id`, vehicleID, linkKind)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id int64
+		var n int
+		if rows.Scan(&id, &n) == nil {
+			out[id] = n
+		}
+	}
+	return out
+}
+
 // DeleteDocument removes the row and returns the filename to unlink.
 func (s *Store) DeleteDocument(ctx context.Context, vehicleID, id int64) (string, error) {
 	d, err := s.GetDocument(ctx, vehicleID, id)

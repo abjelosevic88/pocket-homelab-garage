@@ -359,6 +359,7 @@ func (s *Server) Router() http.Handler {
 		r.Get("/auth/status", s.handleAuthStatus)
 		r.Get("/auth/oidc/start", s.handleOIDCStart)
 		r.Get("/auth/oidc/callback", s.handleOIDCCallback)
+		r.Get("/public/share/{token}", s.handlePublicShareJSON)
 
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireAuth)
@@ -372,6 +373,10 @@ func (s *Server) Router() http.Handler {
 			r.Get("/fx", s.handleFX)
 			r.Get("/meta", s.handleMeta)
 			r.Get("/reminders", s.handleAllReminders)
+			r.Get("/vin/{vin}", s.handleDecodeVIN)
+			r.Get("/reports/fleet", s.handleFleetReport)
+			r.Get("/contacts/search", s.handleContactsSearch)
+			r.Get("/split/groups", s.handleSplitGroups)
 
 			// Pocket Search, Day and Hub (capabilities.go)
 			r.Get("/pocket/search", core.SearchHandler(s.pocketSearch))
@@ -443,6 +448,28 @@ func (s *Server) Router() http.Handler {
 				r.Get("/dawarich/days", s.handleDawarichDays)
 				r.Post("/dawarich/sync", s.handleDawarichSync)
 
+				r.Get("/tyres", s.handleListTyres)
+				r.Post("/tyres", s.handleCreateTyre)
+				r.Put("/tyres/{id}", s.handleUpdateTyre)
+				r.Delete("/tyres/{id}", s.handleDeleteTyre)
+				r.Post("/tyres/{id}/mount", s.handleMountTyre)
+
+				r.Get("/hygiene", s.handleVehicleHygiene)
+				r.Post("/hygiene/auto-categorize", s.handleAutoCategorize)
+				r.Post("/reminders/pack", s.handleCreateReminderPack)
+
+				r.Post("/receipt/scan", s.handleReceiptScan)
+
+				r.Get("/shares", s.handleListShares)
+				r.Post("/shares", s.handleCreateShare)
+				r.Delete("/shares/{id}", s.handleDeleteShare)
+				r.Get("/service-book", s.handleServiceBook)
+
+				r.Get("/money/reconcile", s.handleMoneyReconcile)
+				r.Post("/money/link", s.handleMoneyLink)
+				r.Post("/money/import", s.handleMoneyImport)
+				r.Post("/split", s.handleSplitExpense)
+
 				r.Get("/export/calendar.ics", s.handleExportICS)
 				r.Get("/export/{kind}.csv", s.handleExportCSV)
 				r.Get("/export/vehicle.json", s.handleExportJSON)
@@ -484,6 +511,8 @@ func (s *Server) Router() http.Handler {
 
 	// Calendar subscription: token in the query so phones can subscribe.
 	r.Get("/cal/{vehicleID}.ics", s.handleCalendarFeed)
+	// Public read-only shareable service book (token in path, revocable).
+	r.Get("/share/{token}", s.handlePublicSharePage)
 
 	r.NotFound(s.handleSPA)
 	return r
@@ -624,10 +653,12 @@ func (s *Server) registerWithCore(ctx context.Context) error {
 		URL: s.cfg.CoreAppURL, PublicURL: s.cfg.BaseURL, HealthPath: "/healthz", EnvPrefix: "GARAGE",
 		Publishes: []string{"garage.fuel_logged", "garage.service_logged", "garage.odometer_updated", "garage.reminder_saved", "garage.document_saved"},
 		Uses: []core.Use{
-			{App: "money", Scopes: moneyScopes, Reason: "Book fuel, service, repairs and other car costs as transactions in Pocket Money"},
+			{App: "money", Scopes: []string{"accounts:read", "transactions:write", "transactions:read"}, Reason: "Book fuel, service, repairs and other car costs as transactions in Pocket Money and reconcile existing expenses"},
 			{App: "travel", Scopes: travelScopes, Reason: "Show the fuel, costs and kilometres of each trip on the vehicle"},
 			{App: "inventory", Scopes: inventoryScopes, Reason: "Offer parts and fluids from your shelf on a service record and take the ones you fitted off it"},
 			{App: "movement", Scopes: movementUseScopes, Reason: "Estimate the odometer between fill-ups from the kilometres you drove (your driving journeys; the raw points only if the timeline is not allowed)"},
+			{App: "contacts", Scopes: contactsScopes, Reason: "Suggest mechanics and workshops from your Pocket Contacts on service records and glovebox specs"},
+			{App: "split", Scopes: splitScopes, Reason: "Split shared road-trip fill-ups and car costs with a group in Pocket Split"},
 		},
 		Services:     serviceUses,
 		Offers:       linkOffers,

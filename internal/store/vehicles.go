@@ -2,19 +2,38 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 )
 
 const vehicleCols = `id, owner_id, name, year, make, model, trim, plate, vin, kind, fuel_type, odometer_unit, tank_capacity, currency, color, image_path,
-	purchase_date, purchase_price, purchase_odo, sold_date, sold_price, status, odometer_offset, notes, tags, firefly_tag, firefly_account, dawarich, sort_order, external_id, created_at, updated_at`
+	purchase_date, purchase_price, purchase_odo, sold_date, sold_price, estimated_value, specs, status, odometer_offset, notes, tags, firefly_tag, firefly_account, dawarich, sort_order, external_id, created_at, updated_at`
+
+func specsJSON(sp VehicleSpecs) string {
+	b, err := json.Marshal(sp)
+	if err != nil {
+		return "{}"
+	}
+	return string(b)
+}
+
+func parseSpecs(raw string) VehicleSpecs {
+	var sp VehicleSpecs
+	if raw != "" && raw != "{}" {
+		_ = json.Unmarshal([]byte(raw), &sp)
+	}
+	return sp
+}
 
 func scanVehicle(row interface{ Scan(...any) error }) (*Vehicle, error) {
 	var v Vehicle
 	var daw int
+	var specsRaw string
 	if err := row.Scan(&v.ID, &v.OwnerID, &v.Name, &v.Year, &v.Make, &v.Model, &v.Trim, &v.Plate, &v.VIN, &v.Kind, &v.FuelType, &v.OdometerUnit, &v.TankCapacity, &v.Currency, &v.Color, &v.ImagePath,
-		&v.PurchaseDate, &v.PurchasePrice, &v.PurchaseOdo, &v.SoldDate, &v.SoldPrice, &v.Status, &v.OdometerOffset, &v.Notes, &v.Tags, &v.FireflyTag, &v.FireflyAccount, &daw, &v.SortOrder, &v.ExternalID, &v.CreatedAt, &v.UpdatedAt); err != nil {
+		&v.PurchaseDate, &v.PurchasePrice, &v.PurchaseOdo, &v.SoldDate, &v.SoldPrice, &v.EstimatedValue, &specsRaw, &v.Status, &v.OdometerOffset, &v.Notes, &v.Tags, &v.FireflyTag, &v.FireflyAccount, &daw, &v.SortOrder, &v.ExternalID, &v.CreatedAt, &v.UpdatedAt); err != nil {
 		return nil, notFound(err)
 	}
+	v.Specs = parseSpecs(specsRaw)
 	v.Dawarich = daw == 1
 	v.HasImage = v.ImagePath != ""
 	v.DisplayName = v.Title()
@@ -30,10 +49,10 @@ func (s *Store) CreateVehicle(ctx context.Context, v *Vehicle) error {
 		v.OdometerUnit = "km"
 	}
 	res, err := s.DB.ExecContext(ctx, `INSERT INTO vehicles (owner_id, name, year, make, model, trim, plate, vin, kind, fuel_type, odometer_unit, tank_capacity, currency, color, image_path,
-		purchase_date, purchase_price, purchase_odo, sold_date, sold_price, status, odometer_offset, notes, tags, firefly_tag, firefly_account, dawarich, sort_order, external_id)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		purchase_date, purchase_price, purchase_odo, sold_date, sold_price, estimated_value, specs, status, odometer_offset, notes, tags, firefly_tag, firefly_account, dawarich, sort_order, external_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		v.OwnerID, v.Name, v.Year, v.Make, v.Model, v.Trim, v.Plate, v.VIN, v.Kind, v.FuelType, v.OdometerUnit, v.TankCapacity, v.Currency, v.Color, v.ImagePath,
-		v.PurchaseDate, v.PurchasePrice, v.PurchaseOdo, v.SoldDate, v.SoldPrice, v.Status, v.OdometerOffset, v.Notes, v.Tags, v.FireflyTag, v.FireflyAccount, boolInt(v.Dawarich), v.SortOrder, v.ExternalID)
+		v.PurchaseDate, v.PurchasePrice, v.PurchaseOdo, v.SoldDate, v.SoldPrice, v.EstimatedValue, specsJSON(v.Specs), v.Status, v.OdometerOffset, v.Notes, v.Tags, v.FireflyTag, v.FireflyAccount, boolInt(v.Dawarich), v.SortOrder, v.ExternalID)
 	if err != nil {
 		return conflict(err)
 	}
@@ -46,9 +65,9 @@ func (s *Store) CreateVehicle(ctx context.Context, v *Vehicle) error {
 // UpdateVehicle saves every column.
 func (s *Store) UpdateVehicle(ctx context.Context, v *Vehicle) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE vehicles SET name=?, year=?, make=?, model=?, trim=?, plate=?, vin=?, kind=?, fuel_type=?, odometer_unit=?, tank_capacity=?, currency=?, color=?, image_path=?,
-		purchase_date=?, purchase_price=?, purchase_odo=?, sold_date=?, sold_price=?, status=?, odometer_offset=?, notes=?, tags=?, firefly_tag=?, firefly_account=?, dawarich=?, sort_order=?, external_id=?, updated_at=? WHERE id=?`,
+		purchase_date=?, purchase_price=?, purchase_odo=?, sold_date=?, sold_price=?, estimated_value=?, specs=?, status=?, odometer_offset=?, notes=?, tags=?, firefly_tag=?, firefly_account=?, dawarich=?, sort_order=?, external_id=?, updated_at=? WHERE id=?`,
 		v.Name, v.Year, v.Make, v.Model, v.Trim, v.Plate, v.VIN, v.Kind, v.FuelType, v.OdometerUnit, v.TankCapacity, v.Currency, v.Color, v.ImagePath,
-		v.PurchaseDate, v.PurchasePrice, v.PurchaseOdo, v.SoldDate, v.SoldPrice, v.Status, v.OdometerOffset, v.Notes, v.Tags, v.FireflyTag, v.FireflyAccount, boolInt(v.Dawarich), v.SortOrder, v.ExternalID, Now(), v.ID)
+		v.PurchaseDate, v.PurchasePrice, v.PurchaseOdo, v.SoldDate, v.SoldPrice, v.EstimatedValue, specsJSON(v.Specs), v.Status, v.OdometerOffset, v.Notes, v.Tags, v.FireflyTag, v.FireflyAccount, boolInt(v.Dawarich), v.SortOrder, v.ExternalID, Now(), v.ID)
 	v.DisplayName = v.Title()
 	return conflict(err)
 }
@@ -170,10 +189,12 @@ func (s *Store) ListVehicles(ctx context.Context, f VehicleFilter) ([]Vehicle, e
 	for rows.Next() {
 		var v Vehicle
 		var daw int
+		var specsRaw string
 		if err := rows.Scan(&v.ID, &v.OwnerID, &v.Name, &v.Year, &v.Make, &v.Model, &v.Trim, &v.Plate, &v.VIN, &v.Kind, &v.FuelType, &v.OdometerUnit, &v.TankCapacity, &v.Currency, &v.Color, &v.ImagePath,
-			&v.PurchaseDate, &v.PurchasePrice, &v.PurchaseOdo, &v.SoldDate, &v.SoldPrice, &v.Status, &v.OdometerOffset, &v.Notes, &v.Tags, &v.FireflyTag, &v.FireflyAccount, &daw, &v.SortOrder, &v.ExternalID, &v.CreatedAt, &v.UpdatedAt, &v.Role); err != nil {
+			&v.PurchaseDate, &v.PurchasePrice, &v.PurchaseOdo, &v.SoldDate, &v.SoldPrice, &v.EstimatedValue, &specsRaw, &v.Status, &v.OdometerOffset, &v.Notes, &v.Tags, &v.FireflyTag, &v.FireflyAccount, &daw, &v.SortOrder, &v.ExternalID, &v.CreatedAt, &v.UpdatedAt, &v.Role); err != nil {
 			return nil, err
 		}
+		v.Specs = parseSpecs(specsRaw)
 		v.Dawarich = daw == 1
 		v.HasImage = v.ImagePath != ""
 		v.DisplayName = v.Title()

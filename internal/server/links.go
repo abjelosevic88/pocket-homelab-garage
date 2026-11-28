@@ -18,7 +18,8 @@ import (
 // stays closed to it, and so does the LubeLogger-compatible /api/* surface.
 
 var linkOffers = []core.Offer{
-	{Scope: "vehicles:read", Name: "See your vehicles and their costs", Description: "List your vehicles, fill-ups, service records, reminders and papers with their end dates, for your journal and Pocket Renewals."},
+	{Scope: "vehicles:read", Name: "See your vehicles and their costs", Description: "List your vehicles, fill-ups, service records, tyres, reminders and papers with their end dates, for your journal and Pocket Renewals."},
+	{Scope: "vehicles:write", Name: "Log fill-ups, service and reminders", Description: "Log fill-ups, service/repair/expense records, odometer readings, notes and reminders, and mark reminders done."},
 }
 
 // portable is what Pocket Move may copy out and bring in for a person
@@ -56,7 +57,11 @@ var linkRoutes = []linkRoute{
 	{"GET", regexp.MustCompile(`^/api/v1/vehicles/\d+/records$`), "vehicles:read"},
 	// dated reminders and papers with an end date (Pocket Renewals tracks registration, inspection, insurance)
 	{"GET", regexp.MustCompile(`^/api/v1/reminders$`), "vehicles:read"},
-	{"GET", regexp.MustCompile(`^/api/v1/vehicles/\d+/(reminders|documents)$`), "vehicles:read"},
+	{"GET", regexp.MustCompile(`^/api/v1/vehicles/\d+/(reminders|documents|tyres|hygiene)$`), "vehicles:read"},
+	// vehicles:write — log fill-ups, service records, odometer readings, notes, reminders and tyre mounts
+	{"POST", regexp.MustCompile(`^/api/v1/vehicles/\d+/(fuel|records|odometer|reminders|notes)$`), "vehicles:write"},
+	{"POST", regexp.MustCompile(`^/api/v1/vehicles/\d+/reminders/\d+/done$`), "vehicles:write"},
+	{"POST", regexp.MustCompile(`^/api/v1/vehicles/\d+/tyres/\d+/mount$`), "vehicles:write"},
 }
 
 var errLinkScope = errors.New("outside the link's scope")

@@ -12,6 +12,8 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -193,6 +195,56 @@ func (c *Client) Delete(ctx context.Context, id int64) error {
 		return nil
 	}
 	return err
+}
+
+// Transaction is a transaction returned by Pocket Money's GET /api/v1/transactions.
+type Transaction struct {
+	ID           int64    `json:"id"`
+	AccountID    int64    `json:"account_id"`
+	AccountName  string   `json:"account_name"`
+	Kind         string   `json:"kind"`
+	Date         string   `json:"date"`
+	Amount       int64    `json:"amount"`
+	Currency     string   `json:"currency"`
+	Description  string   `json:"description"`
+	Payee        string   `json:"payee"`
+	CategoryName string   `json:"category_name"`
+	Tags         []string `json:"tags"`
+	Notes        string   `json:"notes"`
+	Source       string   `json:"source"`
+	ExternalID   string   `json:"external_id"`
+}
+
+// ListTransactions fetches expense transactions from Pocket Money filtered by tag/query/dates.
+func (c *Client) ListTransactions(ctx context.Context, tag, q, from, to string, limit int) ([]Transaction, error) {
+	v := url.Values{}
+	v.Set("kind", "expense")
+	if tag != "" {
+		v.Set("tag", tag)
+	}
+	if q != "" {
+		v.Set("q", q)
+	}
+	if from != "" {
+		v.Set("from", from)
+	}
+	if to != "" {
+		v.Set("to", to)
+	}
+	if limit <= 0 {
+		limit = 200
+	}
+	v.Set("limit", strconv.Itoa(limit))
+	var res struct {
+		Items []Transaction `json:"items"`
+	}
+	if err := c.do(ctx, http.MethodGet, "/api/v1/transactions?"+v.Encode(), nil, &res); err != nil {
+		return nil, err
+	}
+	if res.Items == nil {
+		return []Transaction{}, nil
+	}
+	return res.Items, nil
 }
 
 func nonNil(s []string) []string {

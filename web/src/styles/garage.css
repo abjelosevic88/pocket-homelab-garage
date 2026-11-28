@@ -273,3 +273,27 @@ a.stat:hover { border-color: var(--border-strong); box-shadow: var(--shadow); te
 @media (max-width: 767px) { .veh-tabs { top: 0; } }
 .setting-control .sel { min-width: 200px; }
 @media (max-width: 640px) { .setting-control .sel { min-width: 0; } }
+
+/* glovebox specs, hygiene, tyres, receipts, reconciliation & shares */
+.mt-xs { margin-top: 4px; }
+.badge.ok-badge { background: rgba(27, 175, 122, .16); color: var(--green-ink); }
+.glovebox-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr)); gap: 8px 12px; }
+.gb-item { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); min-width: 0; overflow-wrap: anywhere; }
+.hygiene-row, .reconcile-row, .share-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); flex-wrap: wrap; min-width: 0; }
+.hygiene-row > .grow, .reconcile-row > .grow, .share-row > .grow { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.tyre-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+.tyre-card { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); min-width: 0; overflow: hidden; }
+.tyre-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent-soft); }
+.tyre-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--surface-2); }
+.tyre-metrics > div { display: grid; gap: 2px; min-width: 0; }
+.receipt-bar { padding: 10px 12px; border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--surface-2); }
+.receipt-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.receipt-chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; padding: 3px 8px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.receipt-chip a { color: inherit; display: inline-flex; align-items: center; gap: 4px; text-decoration: none; }
+.receipt-chip.pending { border-style: dashed; }
+.contact-pop { margin-top: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); overflow: hidden; display: grid; }
+.contact-opt { text-align: left; background: none; border: 0; border-bottom: 1px solid var(--border); padding: 7px 10px; cursor: pointer; font: inherit; font-size: 13px; color: var(--text); }
+.contact-opt:last-child { border-bottom: 0; }
+.contact-opt:hover { background: var(--hover); }
+.pack-row { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.pack-row:hover { background: var(--hover); }

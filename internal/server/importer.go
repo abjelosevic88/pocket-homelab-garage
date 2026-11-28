@@ -379,6 +379,7 @@ type vehicleBackup struct {
 	Reminders []store.Reminder        `json:"reminders"`
 	Plans     []store.Plan            `json:"plans"`
 	Notes     []store.Note            `json:"notes"`
+	Tyres     []store.TyreSet         `json:"tyre_sets,omitempty"`
 	Days      []store.DawarichDay     `json:"dawarich_days"`
 }
 
@@ -405,6 +406,7 @@ func (s *Server) vehicleBackup(ctx context.Context, v *store.Vehicle) vehicleBac
 	b.Reminders, _ = s.store.ListReminders(ctx, v.ID, "")
 	b.Plans, _ = s.store.ListPlans(ctx, v.ID)
 	b.Notes, _ = s.store.ListNotes(ctx, v.ID)
+	b.Tyres, _ = s.store.ListTyreSets(ctx, v.ID)
 	b.Days, _ = s.store.DawarichDays(ctx, v.ID, "2000-01-01", "2100-01-01")
 	return b
 }
@@ -466,6 +468,10 @@ func (s *Server) importVehicle(ctx context.Context, uid int64, b *vehicleBackup)
 	for _, nt := range b.Notes {
 		nt.ID, nt.VehicleID, nt.ExternalID = 0, v.ID, ""
 		add("notes", s.store.CreateNote(ctx, &nt))
+	}
+	for _, ts := range b.Tyres {
+		ts.ID, ts.VehicleID = 0, v.ID
+		add("tyres", s.store.CreateTyreSet(ctx, &ts))
 	}
 	for _, d := range b.Days {
 		_ = s.store.PutDawarichDay(ctx, v.ID, d.Date, d.Km, d.TotalKm)

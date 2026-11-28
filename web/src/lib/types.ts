@@ -37,10 +37,83 @@ export interface Summary {
   last_fuel?: Fuel; last_service?: Rec; owned_days: number; plans: number
 }
 
+export interface SpecPair { label: string; value: string }
+
+export interface VehicleSpecs {
+  tyre_size?: string; tyre_pressure_front?: string; tyre_pressure_rear?: string
+  oil_viscosity?: string; oil_capacity?: string; oil_spec?: string
+  wiper_front?: string; wiper_rear?: string; battery_spec?: string
+  bulb_headlight?: string; bulb_brake?: string; coolant_spec?: string; engine_code?: string
+  insurance_company?: string; insurance_policy?: string; roadside_phone?: string
+  mechanic_name?: string; mechanic_phone?: string
+  custom?: SpecPair[]
+}
+
+export interface TyreSet {
+  id: number; vehicle_id: number; name: string; season: 'summer' | 'winter' | 'all_season' | 'track' | 'other'
+  brand: string; model: string; size: string; dot: string; purchase_date: string; purchase_price: number; currency: string
+  tread_mm: number; storage_location: string; active: boolean; mounted_at: string; mounted_odo: number; accumulated_km: number
+  notes: string; created_at: string; updated_at: string; total_km: number; age_years: number
+}
+
+export interface TyreSwap {
+  id: number; vehicle_id: number; tyre_set_id: number; set_name: string; season: string
+  date: string; odometer: number; tread_mm: number; notes: string; created_at: string
+}
+
+export interface VehicleShare {
+  id: number; vehicle_id: number; token: string; label: string
+  show_prices: boolean; show_notes: boolean; show_fuel: boolean; show_documents: boolean
+  expires_at: string; views: number; created_at: string
+}
+
+export interface HygieneIssue {
+  code: string; level: 'warn' | 'info'; title: string; detail: string; count?: number
+  action: 'edit_vehicle' | 'auto_categorize' | 'reminders_pack' | 'reconcile_money' | 'open_fuel' | 'open_service'
+}
+
+export interface HygieneReport {
+  score: number; issues: HygieneIssue[]; uncategorized_ids: number[]
+  missing_vendor_count: number; missing_station_count: number; unlinked_money_count: number
+  missing_core_reminders: string[]
+}
+
+export interface ReceiptScanResult {
+  ocr_available: boolean; raw_text?: string; date?: string; cost?: number; currency?: string
+  volume?: number; price_per?: number; odometer?: number; station?: string; vendor?: string
+  description?: string; grade?: string; notes?: string; warnings?: string[]
+}
+
+export interface StationCoord { station: string; grade?: string; lat: number; lng: number }
+
+export interface ContactResult { id: number; name: string; company: string; phone: string; email: string; address: string }
+
+export interface SplitGroup {
+  id: number; name: string; currency: string; members?: { id: number; name: string; email: string }[]
+}
+
+export interface TCOSummary {
+  purchase_price: number; current_value: number; is_sold: boolean; depreciation: number; has_depreciation: boolean
+  running_total: number; true_total: number; owned_months: number; running_per_month: number; true_per_month: number
+  span_km: number; running_per_km: number; true_per_km: number
+}
+
+export interface FleetReport {
+  currency: string
+  vehicles: {
+    id: number; name: string; status: string; currency: string; odometer_unit: string; odometer: number
+    km_per_year: number; economy: number; fills: number; records: number
+    year_home: number; running_home: number; depreciation_home: number; true_total_home: number
+    cost_per_km_home: number; has_depreciation: boolean
+  }[]
+  totals: { year: number; running: number; depreciation: number; true_total: number }
+}
+
 export interface Vehicle {
   id: number; owner_id: number; name: string; year: number; make: string; model: string; trim: string; plate: string; vin: string
   kind: string; fuel_type: string; odometer_unit: 'km' | 'mi' | 'h'; tank_capacity: number; currency: string; color: string; has_image: boolean
   purchase_date: string; purchase_price: number; purchase_odo: number; sold_date: string; sold_price: number
+  estimated_value: number; specs?: VehicleSpecs
   status: 'active' | 'sold' | 'archived'; odometer_offset: number; notes: string; tags: string
   firefly_tag: string; dawarich: boolean; sort_order: number; external_id: string
   created_at: string; updated_at: string; display_name: string; role?: string; members?: VehicleMember[]; summary?: Summary
@@ -52,6 +125,7 @@ export interface Rec {
   id: number; vehicle_id: number; kind: 'service' | 'repair' | 'upgrade' | 'expense'; category: string; date: string; odometer: number | null
   description: string; notes: string; vendor: string; cost: number; currency: string; cost_home: number; fx_rate: number; parts: Part[]
   tags: string; source: string; external_id: string; firefly_id: string; created_at: string; updated_at: string
+  documents?: number
   money_tx_id: number | null; money_error?: string; inventory_error?: string
 }
 
@@ -59,6 +133,7 @@ export interface Fuel {
   id: number; vehicle_id: number; date: string; odometer: number; volume: number; cost: number; currency: string; cost_home: number; fx_rate: number
   full_tank: boolean; missed: boolean; station: string; grade: string; soc_start: number; soc_end: number; lat: number | null; lng: number | null
   notes: string; tags: string; source: string; firefly_id: string; created_at: string
+  documents?: number
   money_tx_id: number | null; money_error?: string
   distance: number; economy: number; price_per: number; cost_per_km: number
 }
@@ -83,7 +158,8 @@ export interface TripLink { id: number; name: string; destination: string; start
 export interface Overview {
   vehicle: Vehicle; reminders: Reminder[]; recent_records: Rec[]; recent_fuel: Fuel[]; open_plans: number; pinned_notes: Note[]
   expiring_documents: Doc[]; months: MonthlyCost[]; activity: Activity[]; trips: TripLink[]
-  integrations: { dawarich: boolean; travel: boolean; inventory: boolean; notify: boolean }
+  active_tyre?: TyreSet | null; tyres_count?: number; hygiene?: HygieneReport; shares_count?: number
+  integrations: { dawarich: boolean; travel: boolean; inventory: boolean; notify: boolean; contacts?: boolean; split?: boolean }
   location?: { source: 'movement' | 'dawarich'; name: string; works: boolean }
 }
 

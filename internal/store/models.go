@@ -66,12 +66,14 @@ type Vehicle struct {
 	Color          string  `json:"color"`
 	ImagePath      string  `json:"-"`
 	HasImage       bool    `json:"has_image"`
-	PurchaseDate   string  `json:"purchase_date"`
-	PurchasePrice  int64   `json:"purchase_price"`
-	PurchaseOdo    float64 `json:"purchase_odo"`
-	SoldDate       string  `json:"sold_date"`
-	SoldPrice      int64   `json:"sold_price"`
-	Status         string  `json:"status"`
+	PurchaseDate   string       `json:"purchase_date"`
+	PurchasePrice  int64        `json:"purchase_price"`
+	PurchaseOdo    float64      `json:"purchase_odo"`
+	SoldDate       string       `json:"sold_date"`
+	SoldPrice      int64        `json:"sold_price"`
+	EstimatedValue int64        `json:"estimated_value"`
+	Specs          VehicleSpecs `json:"specs"`
+	Status         string       `json:"status"`
 	OdometerOffset float64 `json:"odometer_offset"`
 	Notes          string  `json:"notes"`
 	Tags           string  `json:"tags"`
@@ -210,6 +212,7 @@ type Fuel struct {
 	MoneyTxID   *int64   `json:"money_tx_id"`
 	MoneyUserID *int64   `json:"money_user_id"`
 	MoneyError  string   `json:"money_error,omitempty"`
+	Documents   int      `json:"documents,omitempty"`
 
 	// Derived on read (oldest → newest by odometer)
 	Distance  float64 `json:"distance"`    // since the previous fill
@@ -310,6 +313,101 @@ type Document struct {
 	LinkKind  string `json:"link_kind"`
 	LinkID    int64  `json:"link_id"`
 	CreatedAt string `json:"created_at"`
+}
+
+// VehicleSpecs holds glovebox / quick-reference technical details.
+type VehicleSpecs struct {
+	TyreSize          string     `json:"tyre_size,omitempty"`
+	TyrePressureFront string     `json:"tyre_pressure_front,omitempty"`
+	TyrePressureRear  string     `json:"tyre_pressure_rear,omitempty"`
+	OilViscosity      string     `json:"oil_viscosity,omitempty"`
+	OilCapacity       string     `json:"oil_capacity,omitempty"`
+	OilSpec           string     `json:"oil_spec,omitempty"`
+	WiperFront        string     `json:"wiper_front,omitempty"`
+	WiperRear         string     `json:"wiper_rear,omitempty"`
+	BatterySpec       string     `json:"battery_spec,omitempty"`
+	BulbHeadlight     string     `json:"bulb_headlight,omitempty"`
+	BulbBrake         string     `json:"bulb_brake,omitempty"`
+	CoolantSpec       string     `json:"coolant_spec,omitempty"`
+	EngineCode        string     `json:"engine_code,omitempty"`
+	InsuranceCompany  string     `json:"insurance_company,omitempty"`
+	InsurancePolicy   string     `json:"insurance_policy,omitempty"`
+	RoadsidePhone     string     `json:"roadside_phone,omitempty"`
+	MechanicName      string     `json:"mechanic_name,omitempty"`
+	MechanicPhone     string     `json:"mechanic_phone,omitempty"`
+	Custom            []SpecPair `json:"custom,omitempty"`
+}
+
+// SpecPair is a user-defined glovebox key/value spec.
+type SpecPair struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// TyreSet is a summer, winter, or all-season set of tyres owned for a vehicle.
+type TyreSet struct {
+	ID              int64   `json:"id"`
+	VehicleID       int64   `json:"vehicle_id"`
+	Name            string  `json:"name"`
+	Season          string  `json:"season"` // summer | winter | all_season | track | other
+	Brand           string  `json:"brand"`
+	Model           string  `json:"model"`
+	Size            string  `json:"size"`
+	DOT             string  `json:"dot"`
+	PurchaseDate    string  `json:"purchase_date"`
+	PurchasePrice   int64   `json:"purchase_price"`
+	Currency        string  `json:"currency"`
+	TreadMM         float64 `json:"tread_mm"`
+	StorageLocation string  `json:"storage_location"`
+	Active          bool    `json:"active"`
+	MountedAt       string  `json:"mounted_at"`
+	MountedOdo      float64 `json:"mounted_odo"`
+	AccumulatedKm   float64 `json:"accumulated_km"`
+	Notes           string  `json:"notes"`
+	CreatedAt       string  `json:"created_at"`
+	UpdatedAt       string  `json:"updated_at"`
+
+	// Derived
+	TotalKm  float64 `json:"total_km"`
+	AgeYears float64 `json:"age_years"`
+}
+
+// TyreSwap records mounting a tyre set or checking tread depth.
+type TyreSwap struct {
+	ID        int64   `json:"id"`
+	VehicleID int64   `json:"vehicle_id"`
+	TyreSetID int64   `json:"tyre_set_id"`
+	SetName   string  `json:"set_name"`
+	Season    string  `json:"season"`
+	Date      string  `json:"date"`
+	Odometer  float64 `json:"odometer"`
+	TreadMM   float64 `json:"tread_mm"`
+	Notes     string  `json:"notes"`
+	CreatedAt string  `json:"created_at"`
+}
+
+// VehicleShare is a revocable read-only public service book link.
+type VehicleShare struct {
+	ID            int64  `json:"id"`
+	VehicleID     int64  `json:"vehicle_id"`
+	Token         string `json:"token"`
+	Label         string `json:"label"`
+	ShowPrices    bool   `json:"show_prices"`
+	ShowNotes     bool   `json:"show_notes"`
+	ShowFuel      bool   `json:"show_fuel"`
+	ShowDocuments bool   `json:"show_documents"`
+	ExpiresAt     string `json:"expires_at"`
+	Views         int    `json:"views"`
+	CreatedBy     *int64 `json:"created_by"`
+	CreatedAt     string `json:"created_at"`
+}
+
+// StationCoord remembers a station's GPS coordinates from past fill-ups.
+type StationCoord struct {
+	Station string  `json:"station"`
+	Grade   string  `json:"grade,omitempty"`
+	Lat     float64 `json:"lat"`
+	Lng     float64 `json:"lng"`
 }
 
 // Activity is one line of the vehicle's change log.

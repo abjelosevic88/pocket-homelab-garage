@@ -1,23 +1,74 @@
-import { Link } from 'react-router-dom'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { api, V1 } from '../../lib/api'
 import { useApp } from '../../lib/app-context'
 import { fmtDate, fmtDateTime, plural } from '../../lib/format'
 import { fmtEcon, fmtNum, fmtOdo, fmtPricePer, fmtVol } from '../../lib/units'
-import { KIND_LABEL } from '../../lib/types'
-import { Card, Empty } from '../../components/ui'
+import { KIND_LABEL, type HygieneIssue } from '../../lib/types'
+import { Card, Empty, useToast } from '../../components/ui'
 import { Money } from '../../components/Money'
 import { CostBars, Spark } from '../../components/Charts'
 import { ReminderRow } from '../Reminders'
+import { VehicleModal } from '../../components/forms'
+import { MoneyReconcileModal, ReminderPackModal, SpecsModal } from '../../components/EcosystemModals'
 import { useVehicle } from './ctx'
 import { Icon, LOG_KIND_ICON } from '../../components/icons'
 
 export default function OverviewTab() {
-  const { vehicle: v, overview: ov, reload } = useVehicle()
-  const { settings, currencies } = useApp()
+  const { vehicle: v, overview: ov, reload, canEdit } = useVehicle()
+  const { settings, currencies, reloadVehicles } = useApp()
+  const { toast } = useToast()
+  const navigate = useNavigate()
+  const [specsOpen, setSpecsOpen] = useState(false)
+  const [editVeh, setEditVeh] = useState(false)
+  const [packOpen, setPackOpen] = useState(false)
+  const [reconcileOpen, setReconcileOpen] = useState(false)
+  const [busyHygiene, setBusyHygiene] = useState(false)
+
   const s = v.summary!
   const u = settings!
   const dec = currencies.find(c => c.code === v.currency)?.decimals ?? 2
   const attention = ov.reminders.filter(r => r.urgency !== 'ok')
   const econSeries = [...ov.recent_fuel].reverse().map(f => f.economy).filter(x => x > 0)
+  const sp = v.specs || {}
+  const specItems: { label: string; value: string; tel?: string }[] = [
+    ...(sp.tyre_size ? [{ label: 'Tyres', value: sp.tyre_size }] : []),
+    ...((sp.tyre_pressure_front || sp.tyre_pressure_rear) ? [{ label: 'Pressure', value: [sp.tyre_pressure_front, sp.tyre_pressure_rear].filter(Boolean).join(' / ') }] : []),
+    ...((sp.oil_viscosity || sp.oil_capacity) ? [{ label: 'Oil', value: [sp.oil_viscosity, sp.oil_capacity, sp.oil_spec].filter(Boolean).join(' · ') }] : []),
+    ...((sp.wiper_front || sp.wiper_rear) ? [{ label: 'Wipers', value: [sp.wiper_front, sp.wiper_rear].filter(Boolean).join(' / ') }] : []),
+    ...(sp.battery_spec ? [{ label: 'Battery', value: sp.battery_spec }] : []),
+    ...((sp.bulb_headlight || sp.bulb_brake) ? [{ label: 'Bulbs', value: [sp.bulb_headlight, sp.bulb_brake].filter(Boolean).join(' / ') }] : []),
+    ...(sp.coolant_spec ? [{ label: 'Coolant', value: sp.coolant_spec }] : []),
+    ...(sp.engine_code ? [{ label: 'Engine', value: sp.engine_code }] : []),
+    ...((sp.insurance_company || sp.insurance_policy) ? [{ label: 'Insurance', value: [sp.insurance_company, sp.insurance_policy].filter(Boolean).join(' · ') }] : []),
+    ...(sp.roadside_phone ? [{ label: 'Roadside', value: sp.roadside_phone, tel: sp.roadside_phone }] : []),
+    ...((sp.mechanic_name || sp.mechanic_phone) ? [{ label: 'Mechanic', value: [sp.mechanic_name, sp.mechanic_phone].filter(Boolean).join(' · '), tel: sp.mechanic_phone }] : []),
+    ...(sp.custom || []).map(c => ({ label: c.label, value: c.value })),
+  ]
+
+  const runHygieneAction = async (issue: HygieneIssue) => {
+    switch (issue.action) {
+      case 'edit_vehicle':
+        setEditVeh(true); break
+      case 'reminders_pack':
+        setPackOpen(true); break
+      case 'reconcile_money':
+        setReconcileOpen(true); break
+      case 'open_fuel':
+        navigate(`/vehicles/${v.id}/fuel`); break
+      case 'open_service':
+        navigate(`/vehicles/${v.id}/service`); break
+      case 'auto_categorize':
+        setBusyHygiene(true)
+        try {
+          const r = await api.post<{ updated: number }>(`${V1}/vehicles/${v.id}/hygiene/auto-categorize`, {})
+          toast(r.updated > 0 ? `Categorized ${r.updated} record${r.updated === 1 ? '' : 's'}` : 'No records could be auto-categorized')
+          reload()
+        } catch (e) { toast((e as Error).message, 'err') } finally { setBusyHygiene(false) }
+        break
+    }
+  }
+
   return (
     <>
       <div className="stats">
@@ -36,6 +87,48 @@ export default function OverviewTab() {
         <Card title="Costs, last 12 months" actions={<Link className="btn ghost sm" to={`/vehicles/${v.id}/reports`}>Reports</Link>}>
           <CostBars data={ov.months} currency={v.currency} decimals={dec} height={150} />
         </Card>
+      </div>
+
+      <div className="overview-grid mb">
+        <Card title="Glovebox & quick specs" actions={<>
+          <Link className="btn ghost sm" to={`/vehicles/${v.id}/tyres`}><Icon name="disc" size={14} />{ov.active_tyre ? ov.active_tyre.name : 'Tyres'}</Link>
+          {canEdit && <button className="btn ghost sm" onClick={() => setSpecsOpen(true)}><Icon name="edit" size={14} />Edit</button>}
+        </>}>
+          {specItems.length === 0 && !v.vin && !ov.active_tyre ? (
+            <p className="muted small">Store tyre size &amp; pressures, oil viscosity, wipers, bulbs, battery, insurance policy and mechanic phone for quick reference at the gas station or parts shop.{canEdit && <> <button className="btn ghost sm" onClick={() => setSpecsOpen(true)}>Add specs</button></>}</p>
+          ) : (
+            <div className="glovebox-grid">
+              {v.vin && <div className="gb-item"><span className="muted small">VIN</span><b className="mono small">{v.vin}</b></div>}
+              {ov.active_tyre && <div className="gb-item"><span className="muted small">Mounted tyres</span><b>{ov.active_tyre.name}{ov.active_tyre.tread_mm > 0 ? ` · ${ov.active_tyre.tread_mm.toFixed(1)} mm` : ''}</b></div>}
+              {specItems.map((it, i) => (
+                <div key={i} className="gb-item">
+                  <span className="muted small">{it.label}</span>
+                  {it.tel ? <a href={`tel:${it.tel.replace(/\s+/g, '')}`} className="row" style={{ gap: 4 }}><b>{it.value}</b><Icon name="phone" size={13} /></a> : <b>{it.value}</b>}
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+
+        {ov.hygiene && ov.hygiene.issues.length > 0 && (
+          <Card title="Data hygiene" actions={<span className={`badge ${ov.hygiene.score >= 80 ? 'ok-badge' : 'cat'}`}>{ov.hygiene.score}% complete</span>}>
+            <div className="grid" style={{ gap: 8 }}>
+              {ov.hygiene.issues.slice(0, 5).map(issue => (
+                <div key={issue.code} className="hygiene-row">
+                  <div className="grow">
+                    <div className="small"><b>{issue.title}</b>{issue.count ? <span className="badge" style={{ marginLeft: 6 }}>{issue.count}</span> : null}</div>
+                    <div className="muted small">{issue.detail}</div>
+                  </div>
+                  {canEdit && (
+                    <button className="btn sm" disabled={busyHygiene && issue.action === 'auto_categorize'} onClick={() => runHygieneAction(issue)}>
+                      {issue.action === 'auto_categorize' ? 'Auto-fix' : issue.action === 'reminders_pack' ? 'Add pack' : issue.action === 'reconcile_money' ? 'Reconcile' : issue.action === 'edit_vehicle' ? 'Fix' : 'Open'}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
       </div>
 
       <div className="overview-grid mb">
@@ -61,6 +154,11 @@ export default function OverviewTab() {
           {ov.activity.length === 0 ? <p className="muted">Changes show up here.</p> : <div className="inline-list">{ov.activity.map(a => <div key={a.id} className="li small"><span className="grow"><b>{a.action}</b>{a.subject && <> — {a.subject}</>}</span><span className="muted">{a.user_name && `${a.user_name} · `}{fmtDateTime(a.created_at, false)}</span></div>)}</div>}
         </Card>
       </div>
+
+      {specsOpen && <SpecsModal vehicle={v} onClose={() => setSpecsOpen(false)} onSaved={() => { setSpecsOpen(false); reload() }} />}
+      {editVeh && <VehicleModal vehicle={v} onClose={() => setEditVeh(false)} onSaved={() => { setEditVeh(false); reload(); reloadVehicles() }} />}
+      {packOpen && <ReminderPackModal vehicle={v} defaultKeys={ov.hygiene?.missing_core_reminders} onClose={() => setPackOpen(false)} onSaved={() => { setPackOpen(false); reload() }} />}
+      {reconcileOpen && <MoneyReconcileModal vehicle={v} onClose={() => setReconcileOpen(false)} onChanged={reload} />}
     </>
   )
 }

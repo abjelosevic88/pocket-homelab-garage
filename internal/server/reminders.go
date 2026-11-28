@@ -650,7 +650,18 @@ func (s *Server) handleDeleteNote(w http.ResponseWriter, r *http.Request) {
 // ---- documents ----
 
 func (s *Server) handleListDocuments(w http.ResponseWriter, r *http.Request) {
-	ds, err := s.store.ListDocuments(r.Context(), vehicleFrom(r.Context()).vehicle.ID)
+	vid := vehicleFrom(r.Context()).vehicle.ID
+	lk := strings.TrimSpace(r.URL.Query().Get("link_kind"))
+	lid := atoi64(r.URL.Query().Get("link_id"))
+	var (
+		ds  []store.Document
+		err error
+	)
+	if lk != "" && lid > 0 {
+		ds, err = s.store.ListDocumentsByLink(r.Context(), vid, lk, lid)
+	} else {
+		ds, err = s.store.ListDocuments(r.Context(), vid)
+	}
 	if err != nil {
 		s.fail(w, err, "documents")
 		return

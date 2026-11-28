@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/abjelosevic88/pocket-homelab-garage/internal/currency"
@@ -101,9 +102,11 @@ type vehicleInput struct {
 	PurchaseDate   *string  `json:"purchase_date"`
 	PurchasePrice  *int64   `json:"purchase_price"`
 	PurchaseOdo    *float64 `json:"purchase_odo"`
-	SoldDate       *string  `json:"sold_date"`
-	SoldPrice      *int64   `json:"sold_price"`
-	Status         *string  `json:"status"`
+	SoldDate       *string             `json:"sold_date"`
+	SoldPrice      *int64              `json:"sold_price"`
+	EstimatedValue *int64              `json:"estimated_value"`
+	Specs          *store.VehicleSpecs `json:"specs"`
+	Status         *string             `json:"status"`
 	OdometerOffset *float64 `json:"odometer_offset"`
 	Notes          *string  `json:"notes"`
 	Tags           *string  `json:"tags"`
@@ -152,6 +155,12 @@ func applyVehicle(v *store.Vehicle, in vehicleInput, keys map[string]bool) strin
 	}
 	if keys["sold_price"] && in.SoldPrice != nil {
 		v.SoldPrice = *in.SoldPrice
+	}
+	if keys["estimated_value"] && in.EstimatedValue != nil {
+		v.EstimatedValue = *in.EstimatedValue
+	}
+	if keys["specs"] && in.Specs != nil {
+		v.Specs = *in.Specs
 	}
 	if keys["odometer_offset"] && in.OdometerOffset != nil {
 		v.OdometerOffset = *in.OdometerOffset
@@ -413,11 +422,30 @@ func (s *Server) handleVehicleOverview(w http.ResponseWriter, r *http.Request) {
 	// the km-driven sync runs with the owner's own location history
 	locKind, locWorks := s.locationVia(ctx, v.OwnerID)
 	dawarichOn := v.Dawarich && locWorks
+	tyres, _ := s.store.ListTyreSets(ctx, v.ID)
+	var activeTyre *store.TyreSet
+	for i := range tyres {
+		if tyres[i].Active {
+			t := tyres[i]
+			activeTyre = &t
+			break
+		}
+	}
+	hygiene := s.computeHygiene(ctx, v)
+	shares, _ := s.store.ListShares(ctx, v.ID)
 	writeJSON(w, http.StatusOK, map[string]any{
 		"vehicle": v, "reminders": rems, "recent_records": recent, "recent_fuel": fuel, "open_plans": open, "pinned_notes": pinned,
 		"expiring_documents": docs, "months": months, "activity": activity, "trips": s.tripsFor(ctx, userFrom(ctx), v),
-		"location":     map[string]any{"source": locKind, "name": locationName(locKind), "works": locWorks},
-		"integrations": map[string]bool{"dawarich": dawarichOn, "travel": s.siblingVia(ctx, userFrom(ctx), "travel", cl.st.TravelMode, cl.st.TravelToken, travelScopes) != "", "inventory": s.siblingVia(ctx, userFrom(ctx), "inventory", cl.st.InventoryMode, cl.st.InventoryToken, inventoryScopes) != "", "notify": cl.notify.Configured()},
+		"active_tyre": activeTyre, "tyres_count": len(tyres), "hygiene": hygiene, "shares_count": len(shares),
+		"location": map[string]any{"source": locKind, "name": locationName(locKind), "works": locWorks},
+		"integrations": map[string]bool{
+			"dawarich":  dawarichOn,
+			"travel":    s.siblingVia(ctx, userFrom(ctx), "travel", cl.st.TravelMode, cl.st.TravelToken, travelScopes) != "",
+			"inventory": s.siblingVia(ctx, userFrom(ctx), "inventory", cl.st.InventoryMode, cl.st.InventoryToken, inventoryScopes) != "",
+			"notify":    cl.notify.Configured(),
+			"contacts":  s.contactsVia(ctx, userFrom(ctx)),
+			"split":     s.splitVia(ctx, userFrom(ctx)),
+		},
 	})
 }
 
@@ -430,11 +458,34 @@ func (s *Server) handleVehicleActivity(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, a)
 }
 
-// handleSuggestions returns the categories, vendors and stations used so far.
+// handleSuggestions returns the categories, vendors and stations used so far,
+// plus saved station GPS coords and optional nearest-station lookup (?lat=&lng=).
 func (s *Server) handleSuggestions(w http.ResponseWriter, r *http.Request) {
 	v := vehicleFrom(r.Context()).vehicle
 	cats, vendors, stations := s.store.Categories(r.Context(), v.ID)
-	writeJSON(w, http.StatusOK, map[string]any{"categories": merge(cats, append(append([]string{}, store.ServiceCategory...), store.ExpenseCategory...)), "vendors": orEmpty(vendors), "stations": orEmpty(stations)})
+	coords := s.store.StationCoords(r.Context(), v.ID)
+	var nearest *store.StationCoord
+	if latStr, lngStr := r.URL.Query().Get("lat"), r.URL.Query().Get("lng"); latStr != "" && lngStr != "" {
+		lat, err1 := strconv.ParseFloat(latStr, 64)
+		lng, err2 := strconv.ParseFloat(lngStr, 64)
+		if err1 == nil && err2 == nil {
+			best := 600.0 // within 600 m
+			for i := range coords {
+				if d := haversineMeters(lat, lng, coords[i].Lat, coords[i].Lng); d < best {
+					best = d
+					c := coords[i]
+					nearest = &c
+				}
+			}
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"categories":      merge(cats, append(append([]string{}, store.ServiceCategory...), store.ExpenseCategory...)),
+		"vendors":         orEmpty(vendors),
+		"stations":        orEmpty(stations),
+		"station_coords":  coords,
+		"nearest_station": nearest,
+	})
 }
 
 func merge(first, rest []string) []string {

@@ -118,16 +118,27 @@ func (s *Store) ListRecords(ctx context.Context, vehicleID int64, f RecordFilter
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	out := []Record{}
 	for rows.Next() {
 		r, err := scanRecord(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		out = append(out, *r)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) > 0 {
+		if counts := s.DocumentCounts(ctx, vehicleID, "record"); len(counts) > 0 {
+			for i := range out {
+				out[i].Documents = counts[out[i].ID]
+			}
+		}
+	}
+	return out, nil
 }
 
 // DeleteRecord removes a record (documents linked to it stay, unlinked).

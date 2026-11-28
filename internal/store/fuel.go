@@ -68,17 +68,25 @@ func (s *Store) ListFuel(ctx context.Context, vehicleID int64) ([]Fuel, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
 	asc := []Fuel{}
 	for rows.Next() {
 		f, err := scanFuel(rows)
 		if err != nil {
+			rows.Close()
 			return nil, err
 		}
 		asc = append(asc, *f)
 	}
+	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, err
+	}
+	if len(asc) > 0 {
+		if counts := s.DocumentCounts(ctx, vehicleID, "fuel"); len(counts) > 0 {
+			for i := range asc {
+				asc[i].Documents = counts[asc[i].ID]
+			}
+		}
 	}
 	ComputeFuelStats(asc)
 	sort.SliceStable(asc, func(i, j int) bool {
@@ -88,6 +96,27 @@ func (s *Store) ListFuel(ctx context.Context, vehicleID int64) ([]Fuel, error) {
 		return asc[i].Odometer > asc[j].Odometer
 	})
 	return asc, nil
+}
+
+// StationCoords returns the most recent GPS location recorded for each named station.
+func (s *Store) StationCoords(ctx context.Context, vehicleID int64) []StationCoord {
+	rows, err := s.DB.QueryContext(ctx, `SELECT station, grade, lat, lng FROM fuel WHERE vehicle_id = ? AND station <> '' AND lat IS NOT NULL AND lng IS NOT NULL ORDER BY date DESC, id DESC`, vehicleID)
+	if err != nil {
+		return []StationCoord{}
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	out := []StationCoord{}
+	for rows.Next() {
+		var c StationCoord
+		if rows.Scan(&c.Station, &c.Grade, &c.Lat, &c.Lng) == nil {
+			if !seen[c.Station] {
+				seen[c.Station] = true
+				out = append(out, c)
+			}
+		}
+	}
+	return out
 }
 
 // ComputeFuelStats fills Distance / Economy / CostPerKm on an ascending list.

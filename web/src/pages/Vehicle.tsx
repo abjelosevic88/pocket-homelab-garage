@@ -19,11 +19,13 @@ import Planner from './vehicle/Planner'
 import Notes from './vehicle/Notes'
 import Documents from './vehicle/Documents'
 import Reports from './vehicle/Reports'
+import TyresTab from './vehicle/TyresTab'
 import VehicleSettings from './vehicle/VehicleSettings'
 
-type Tab = 'overview' | 'fuel' | 'service' | 'odometer' | 'reminders' | 'planner' | 'notes' | 'documents' | 'reports' | 'settings'
+type Tab = 'overview' | 'fuel' | 'service' | 'tyres' | 'odometer' | 'reminders' | 'planner' | 'notes' | 'documents' | 'reports' | 'settings'
 const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'overview', label: 'Overview', icon: 'car' }, { id: 'fuel', label: 'Fuel', icon: 'fuel' }, { id: 'service', label: 'Service & costs', icon: 'wrench' }, { id: 'odometer', label: 'Odometer', icon: 'gauge' }, { id: 'reminders', label: 'Reminders', icon: 'bell' },
+  { id: 'overview', label: 'Overview', icon: 'car' }, { id: 'fuel', label: 'Fuel', icon: 'fuel' }, { id: 'service', label: 'Service & costs', icon: 'wrench' },
+  { id: 'tyres', label: 'Tyres', icon: 'disc' }, { id: 'odometer', label: 'Odometer', icon: 'gauge' }, { id: 'reminders', label: 'Reminders', icon: 'bell' },
   { id: 'planner', label: 'Planner', icon: 'kanban' }, { id: 'notes', label: 'Notes', icon: 'note' }, { id: 'documents', label: 'Documents', icon: 'file' }, { id: 'reports', label: 'Reports', icon: 'chart' }, { id: 'settings', label: 'Settings', icon: 'settings' },
 ]
 
@@ -54,12 +56,13 @@ export default function VehiclePage() {
     <VCtx.Provider value={{ vehicle: v, overview: ov, reload: load, canEdit }}>
       <PageHeader title={<span className="veh-title"><VehicleIcon v={v} size={40} />{v.display_name}{v.status !== 'active' && <span className="badge">{v.status}</span>}</span>}
         sub={<>{[v.year && v.name ? `${v.year} ${v.make} ${v.model}` : '', v.trim, v.plate, fmtOdo(s.odometer_estimate, v.odometer_unit) + (s.estimate_km > 0 ? ' est.' : '')].filter(Boolean).join(' · ')}</>}
-        actions={canEdit && <>{v.status === 'active' && <button className="btn primary" onClick={() => setModal('fuel')}><Icon name="fuel" size={15} />Fill-up</button>}<button className="btn" onClick={() => setModal('record')}><Icon name="wrench" size={15} />Log work</button><button className="btn ghost" onClick={() => setModal('edit')}><Icon name="edit" size={15} />Edit</button></>} />
+        actions={<>{canEdit && v.status === 'active' && <button className="btn primary" onClick={() => setModal('fuel')}><Icon name="fuel" size={15} />Fill-up</button>}{canEdit && <button className="btn" onClick={() => setModal('record')}><Icon name="wrench" size={15} />Log work</button>}<a className="btn ghost" href={`${V1}/vehicles/${v.id}/service-book`} target="_blank" rel="noreferrer" title="Open printable PDF service book"><Icon name="printer" size={15} />Book</a>{canEdit && <button className="btn ghost" onClick={() => setModal('edit')}><Icon name="edit" size={15} />Edit</button>}</>} />
       <div className="veh-tabs"><Tabs tabs={TABS} value={t} onChange={x => navigate(`/vehicles/${v.id}/${x === 'overview' ? '' : x}`)} /></div>
       <div className="mt">
         {t === 'overview' && <OverviewTab />}
         {t === 'fuel' && <FuelTab />}
         {t === 'service' && <ServiceTab />}
+        {t === 'tyres' && <TyresTab />}
         {t === 'odometer' && <OdometerTab />}
         {t === 'reminders' && <RemindersTab />}
         {t === 'planner' && <Planner />}
