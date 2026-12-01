@@ -49,23 +49,23 @@ func ValidRecordKind(k string) bool { return in(RecordKinds, k) }
 
 // Vehicle is one thing with wheels (or a hull, or tracks).
 type Vehicle struct {
-	ID             int64   `json:"id"`
-	OwnerID        int64   `json:"owner_id"`
-	Name           string  `json:"name"`
-	Year           int     `json:"year"`
-	Make           string  `json:"make"`
-	Model          string  `json:"model"`
-	Trim           string  `json:"trim"`
-	Plate          string  `json:"plate"`
-	VIN            string  `json:"vin"`
-	Kind           string  `json:"kind"`
-	FuelType       string  `json:"fuel_type"`
-	OdometerUnit   string  `json:"odometer_unit"`
-	TankCapacity   float64 `json:"tank_capacity"`
-	Currency       string  `json:"currency"`
-	Color          string  `json:"color"`
-	ImagePath      string  `json:"-"`
-	HasImage       bool    `json:"has_image"`
+	ID             int64        `json:"id"`
+	OwnerID        int64        `json:"owner_id"`
+	Name           string       `json:"name"`
+	Year           int          `json:"year"`
+	Make           string       `json:"make"`
+	Model          string       `json:"model"`
+	Trim           string       `json:"trim"`
+	Plate          string       `json:"plate"`
+	VIN            string       `json:"vin"`
+	Kind           string       `json:"kind"`
+	FuelType       string       `json:"fuel_type"`
+	OdometerUnit   string       `json:"odometer_unit"`
+	TankCapacity   float64      `json:"tank_capacity"`
+	Currency       string       `json:"currency"`
+	Color          string       `json:"color"`
+	ImagePath      string       `json:"-"`
+	HasImage       bool         `json:"has_image"`
 	PurchaseDate   string       `json:"purchase_date"`
 	PurchasePrice  int64        `json:"purchase_price"`
 	PurchaseOdo    float64      `json:"purchase_odo"`
@@ -74,16 +74,16 @@ type Vehicle struct {
 	EstimatedValue int64        `json:"estimated_value"`
 	Specs          VehicleSpecs `json:"specs"`
 	Status         string       `json:"status"`
-	OdometerOffset float64 `json:"odometer_offset"`
-	Notes          string  `json:"notes"`
-	Tags           string  `json:"tags"`
-	FireflyTag     string  `json:"firefly_tag"`
-	FireflyAccount string  `json:"firefly_account"`
-	Dawarich       bool    `json:"dawarich"`
-	SortOrder      int     `json:"sort_order"`
-	ExternalID     string  `json:"external_id"`
-	CreatedAt      string  `json:"created_at"`
-	UpdatedAt      string  `json:"updated_at"`
+	OdometerOffset float64      `json:"odometer_offset"`
+	Notes          string       `json:"notes"`
+	Tags           string       `json:"tags"`
+	FireflyTag     string       `json:"firefly_tag"`
+	FireflyAccount string       `json:"firefly_account"`
+	Dawarich       bool         `json:"dawarich"`
+	SortOrder      int          `json:"sort_order"`
+	ExternalID     string       `json:"external_id"`
+	CreatedAt      string       `json:"created_at"`
+	UpdatedAt      string       `json:"updated_at"`
 
 	// Derived
 	DisplayName string          `json:"display_name"`

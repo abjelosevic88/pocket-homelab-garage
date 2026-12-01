@@ -86,34 +86,34 @@ func (s *Server) handleListVehicles(w http.ResponseWriter, r *http.Request) {
 }
 
 type vehicleInput struct {
-	Name           *string  `json:"name"`
-	Year           *int     `json:"year"`
-	Make           *string  `json:"make"`
-	Model          *string  `json:"model"`
-	Trim           *string  `json:"trim"`
-	Plate          *string  `json:"plate"`
-	VIN            *string  `json:"vin"`
-	Kind           *string  `json:"kind"`
-	FuelType       *string  `json:"fuel_type"`
-	OdometerUnit   *string  `json:"odometer_unit"`
-	TankCapacity   *float64 `json:"tank_capacity"`
-	Currency       *string  `json:"currency"`
-	Color          *string  `json:"color"`
-	PurchaseDate   *string  `json:"purchase_date"`
-	PurchasePrice  *int64   `json:"purchase_price"`
-	PurchaseOdo    *float64 `json:"purchase_odo"`
+	Name           *string             `json:"name"`
+	Year           *int                `json:"year"`
+	Make           *string             `json:"make"`
+	Model          *string             `json:"model"`
+	Trim           *string             `json:"trim"`
+	Plate          *string             `json:"plate"`
+	VIN            *string             `json:"vin"`
+	Kind           *string             `json:"kind"`
+	FuelType       *string             `json:"fuel_type"`
+	OdometerUnit   *string             `json:"odometer_unit"`
+	TankCapacity   *float64            `json:"tank_capacity"`
+	Currency       *string             `json:"currency"`
+	Color          *string             `json:"color"`
+	PurchaseDate   *string             `json:"purchase_date"`
+	PurchasePrice  *int64              `json:"purchase_price"`
+	PurchaseOdo    *float64            `json:"purchase_odo"`
 	SoldDate       *string             `json:"sold_date"`
 	SoldPrice      *int64              `json:"sold_price"`
 	EstimatedValue *int64              `json:"estimated_value"`
 	Specs          *store.VehicleSpecs `json:"specs"`
 	Status         *string             `json:"status"`
-	OdometerOffset *float64 `json:"odometer_offset"`
-	Notes          *string  `json:"notes"`
-	Tags           *string  `json:"tags"`
-	FireflyTag     *string  `json:"firefly_tag"`
-	Dawarich       *bool    `json:"dawarich"`
-	SortOrder      *int     `json:"sort_order"`
-	InitialOdo     *float64 `json:"initial_odometer"` // create only: first reading
+	OdometerOffset *float64            `json:"odometer_offset"`
+	Notes          *string             `json:"notes"`
+	Tags           *string             `json:"tags"`
+	FireflyTag     *string             `json:"firefly_tag"`
+	Dawarich       *bool               `json:"dawarich"`
+	SortOrder      *int                `json:"sort_order"`
+	InitialOdo     *float64            `json:"initial_odometer"` // create only: first reading
 }
 
 func applyVehicle(v *store.Vehicle, in vehicleInput, keys map[string]bool) string {

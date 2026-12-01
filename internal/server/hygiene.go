@@ -10,23 +10,23 @@ import (
 
 // HygieneIssue is one actionable data quality finding on a vehicle.
 type HygieneIssue struct {
-	Code    string `json:"code"`
-	Level   string `json:"level"` // warn | info
-	Title   string `json:"title"`
-	Detail  string `json:"detail"`
-	Count   int    `json:"count,omitempty"`
-	Action  string `json:"action"` // edit_vehicle | auto_categorize | reminders_pack | reconcile_money | open_fuel | open_service
+	Code   string `json:"code"`
+	Level  string `json:"level"` // warn | info
+	Title  string `json:"title"`
+	Detail string `json:"detail"`
+	Count  int    `json:"count,omitempty"`
+	Action string `json:"action"` // edit_vehicle | auto_categorize | reminders_pack | reconcile_money | open_fuel | open_service
 }
 
 // HygieneReport summarises data hygiene gaps for a vehicle.
 type HygieneReport struct {
-	Score                  int            `json:"score"` // 0..100
-	Issues                 []HygieneIssue `json:"issues"`
-	UncategorizedIDs       []int64        `json:"uncategorized_ids"`
-	MissingVendorCount     int            `json:"missing_vendor_count"`
-	MissingStationCount    int            `json:"missing_station_count"`
-	UnlinkedMoneyCount     int            `json:"unlinked_money_count"`
-	MissingCoreReminders   []string       `json:"missing_core_reminders"`
+	Score                int            `json:"score"` // 0..100
+	Issues               []HygieneIssue `json:"issues"`
+	UncategorizedIDs     []int64        `json:"uncategorized_ids"`
+	MissingVendorCount   int            `json:"missing_vendor_count"`
+	MissingStationCount  int            `json:"missing_station_count"`
+	UnlinkedMoneyCount   int            `json:"unlinked_money_count"`
+	MissingCoreReminders []string       `json:"missing_core_reminders"`
 }
 
 func (s *Server) computeHygiene(ctx context.Context, v *store.Vehicle) HygieneReport {
