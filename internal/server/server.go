@@ -76,9 +76,15 @@ func New(cfg *config.Config, st *store.Store, log *slog.Logger, webFS fs.FS) *Se
 		resolved: map[string]resolvedURL{}, modesKick: make(chan struct{}, 1)}
 }
 
-// Bootstrap seeds the first admin (if configured), integration defaults,
-// an initial LubeLogger import and demo data.
+// Bootstrap installs the change feed's journal, seeds the first admin (if
+// configured), integration defaults, an initial LubeLogger import and demo
+// data.
 func (s *Server) Bootstrap(ctx context.Context) error {
+	// The change feed's journal and triggers, after the migrations (a
+	// migration that rebuilds a table drops its triggers).
+	if err := changeFeed.Install(ctx, s.store.DB); err != nil {
+		return err
+	}
 	if err := s.core.Start(ctx); err != nil {
 		return err
 	}
@@ -485,6 +491,7 @@ func (s *Server) Router() http.Handler {
 			r.Post("/import/lubelogger", s.handleLLImport)
 			r.Post("/import/vehicle", s.handleImportJSON)
 			r.Get("/export.json", s.handleExportAll)
+			r.Get(strings.TrimPrefix(core.ChangesPath, "/api/v1"), changeFeed.Handler(s.store.DB, s.changeReader()))
 			r.Post("/import", s.handleImportAll)
 			r.Get(strings.TrimPrefix(core.PortablePath, "/api/v1"), portable.Handler())
 

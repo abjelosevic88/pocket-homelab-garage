@@ -72,6 +72,8 @@ Calendar subscription without a session: `GET /cal/{id}.ics?token=<api token>`.
 
 Pocket Move can copy your vehicles out and bring them in: `GET /pocket/portable` describes `GET /export.json` and `POST /import` under the link scopes `move:export` and `move:import`.
 
+Only what changed: `GET /pocket/changes?since=<cursor>` lists the vehicles, records and fill-ups of `GET /export.json` that changed since the cursor (kinds `vehicle`, `record`, `fuel`, each exactly as the export writes it; deletions as `op: delete`), and `?full=1` lists them all with a cursor. Same scope as the export (`move:export`); see `docs/changes.md` in pocket-homelab-core.
+
 ## Dashboard (Homepage widget)
 
 `GET /api/v1/dashboard` with a bearer token returns a flat object:

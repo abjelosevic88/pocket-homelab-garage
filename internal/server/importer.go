@@ -395,8 +395,8 @@ func (s *Server) handleExportJSON(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) vehicleBackup(ctx context.Context, v *store.Vehicle) vehicleBackup {
 	b := vehicleBackup{Format: "pocket-garage/vehicle", Version: Version, Exported: store.Now(), Vehicle: v}
-	b.Records, _ = s.store.ListRecords(ctx, v.ID, store.RecordFilter{})
-	b.Fuel, _ = s.store.ListFuel(ctx, v.ID)
+	b.Records, _ = s.exportRecords(ctx, v.ID)
+	b.Fuel, _ = s.exportFuel(ctx, v.ID)
 	hist, _ := s.store.OdometerHistory(ctx, v.ID)
 	for _, o := range hist {
 		if o.Source != "fuel" && o.Source != "record" {
@@ -489,17 +489,45 @@ type garageBackup struct {
 	Vehicles []vehicleBackup `json:"vehicles"`
 }
 
+// The export and the change feed (changes.go) are built from the same
+// pieces, so an element of one is the element of the other.
+
+// garageFormat names the export of every vehicle of a person.
+const garageFormat = "pocket-garage/vehicles"
+
+// newGarageBackup is the export's top level, without the vehicles.
+func newGarageBackup() garageBackup {
+	return garageBackup{Format: garageFormat, Version: Version, Exported: store.Now(), Vehicles: []vehicleBackup{}}
+}
+
+// exportVehicles are the vehicles the export carries for a person: the ones
+// they own.
+func (s *Server) exportVehicles(ctx context.Context, uid int64) ([]store.Vehicle, error) {
+	return s.store.ListVehicles(ctx, store.VehicleFilter{UserID: uid, OwnerID: uid})
+}
+
+// exportRecords are a vehicle's records as its backup carries them.
+func (s *Server) exportRecords(ctx context.Context, vehicleID int64) ([]store.Record, error) {
+	return s.store.ListRecords(ctx, vehicleID, store.RecordFilter{})
+}
+
+// exportFuel are a vehicle's fill-ups as its backup carries them (with the
+// figures derived over the whole list).
+func (s *Server) exportFuel(ctx context.Context, vehicleID int64) ([]store.Fuel, error) {
+	return s.store.ListFuel(ctx, vehicleID)
+}
+
 // handleExportAll is every vehicle the person owns, each as its vehicle
 // backup; POST /import takes it back.
 func (s *Server) handleExportAll(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	u := userFrom(ctx)
-	vs, err := s.store.ListVehicles(ctx, store.VehicleFilter{UserID: u.ID, OwnerID: u.ID})
+	vs, err := s.exportVehicles(ctx, u.ID)
 	if err != nil {
 		s.fail(w, err, "export")
 		return
 	}
-	out := garageBackup{Format: "pocket-garage/vehicles", Version: Version, Exported: store.Now(), Vehicles: []vehicleBackup{}}
+	out := newGarageBackup()
 	for i := range vs {
 		out.Vehicles = append(out.Vehicles, s.vehicleBackup(ctx, &vs[i]))
 	}
@@ -530,7 +558,7 @@ func (s *Server) handleImportAll(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal(raw, &one)
 		list = append(list, one)
 	}
-	if len(list) == 0 && in.Format != "pocket-garage/vehicles" {
+	if len(list) == 0 && in.Format != garageFormat {
 		writeErr(w, http.StatusBadRequest, "not a Pocket Garage export")
 		return
 	}
